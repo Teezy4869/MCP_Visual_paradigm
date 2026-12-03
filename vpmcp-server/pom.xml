@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>vpmcp</groupId>
+  <artifactId>vpmcp</artifactId>
+  <version>0.1.0</version>
+  <packaging>jar</packaging>
+
+  <name>Visual Paradigm MCP Server</name>
+  <description>Visual Paradigm 17.0 plug-in exposing the open project over the Model Context Protocol.</description>
+
+  <properties>
+    <!-- Bytecode 55. Visual Paradigm runs plug-ins inside its own bundled JVM whose
+         version is not documented; class files targeting 11 load on any JVM >= 11. -->
+    <maven.compiler.release>11</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+    <plugin.id>vpmcp.server</plugin.id>
+    <plugin.staging.dir>${project.build.directory}/plugins/${plugin.id}</plugin.staging.dir>
+  </properties>
+
+  <dependencies>
+    <!-- Visual Paradigm Open API. Provided by VP at runtime, so it must never be
+         packaged into the plug-in jar; system scope is excluded from shading. -->
+    <dependency>
+      <groupId>com.vp</groupId>
+      <artifactId>openapi</artifactId>
+      <version>17.0</version>
+      <scope>system</scope>
+      <systemPath>${project.basedir}/lib/openapi.jar</systemPath>
+    </dependency>
+
+    <dependency>
+      <groupId>com.google.code.gson</groupId>
+      <artifactId>gson</artifactId>
+      <version>2.11.0</version>
+      <exclusions>
+        <!-- Build-time annotations only; shipping them would put unrelocated
+             com.google.errorprone classes on Visual Paradigm's classpath. -->
+        <exclusion>
+          <groupId>com.google.errorprone</groupId>
+          <artifactId>error_prone_annotations</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>5.11.3</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>vpmcp</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.2</version>
+      </plugin>
+
+      <!-- Bundles Gson into the plug-in jar under a private package name, so the
+           plug-in cannot clash with any Gson already on Visual Paradigm's classpath. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.0</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <outputFile>${plugin.staging.dir}/lib/vpmcp.jar</outputFile>
+              <relocations>
+                <relocation>
+                  <pattern>com.google.gson</pattern>
+                  <shadedPattern>vpmcp.shaded.gson</shadedPattern>
+                </relocation>
+              </relocations>
+              <filters>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                    <exclude>META-INF/versions/**</exclude>
+                    <exclude>META-INF/maven/**</exclude>
+                    <exclude>META-INF/proguard/**</exclude>
+                    <exclude>module-info.class</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Assembles a drop-in plug-in folder next to the shaded jar. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <version>3.3.1</version>
+        <executions>
+          <execution>
+            <id>copy-plugin-manifest</id>
+            <phase>package</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${plugin.staging.dir}</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}</directory>
+                  <includes>
+                    <include>plugin.xml</include>
+                    <include>icons/**</include>
+                  </includes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

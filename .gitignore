@@ -1,0 +1,9 @@
+target/
+*.jar
+*.class
+lib/openapi.jar
+*.log
+.DS_Store
+.idea/
+.vscode/
+__pycache__/
